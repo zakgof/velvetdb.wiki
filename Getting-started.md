@@ -10,14 +10,13 @@ Key field can be either:
 - a field (or method with no-void return) annotated with @Key if your object has a natural unique key
 - a Long field annotated with @AutoKey if you don't have a natural key - key will be generated
 
-`
-class Book {
-  @Key private String isbn;
+`class Book {`
+  `@Key private String isbn;`
 
-  private String title;
-  private int year;
-  . . .
-}
+  `private String title;`
+  `private int year;`
+  `. . .`
+`}`
 
 class Author {
   @AutoKey private Long key;
