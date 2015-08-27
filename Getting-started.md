@@ -1,74 +1,120 @@
-# Concepts
+## Entities
 
-## Velvet Nodes
+Velvetdb stores your data as entities connected with relationships.
+Entity is a POJO with a unique key. In velvetdb every entity instance embed its key.
 
-A class for storing in VelvetDB should comply with the following rules:
-- has a no-arg constructor
-- has exactly one key field
+Tip: keys should only be unique within a entity kind. 
 
-Key field can be either:
-- a field (or method with no-void return) annotated with @Key if your object has a natural unique key
-- a Long field annotated with @AutoKey if you don't have a natural key - key will be generated
+Declare your entity class: it must have a no-arg constructor and a key field:
 
-`class Book {`
-  `@Key private String isbn;`
-
-  `private String title;`
-  `private int year;`
-  `. . .`
-`}`
-
-class Author {
-  @AutoKey private Long key;
-
-  private String firstName;
-  private String lastName;
+public class Book {
+   @Key
+   private String isbn;
+   private String title;
+   private int year;
 }
 
-`
+Don't have a natural unique key ? Let velvetdb autogenerate it:
 
-Now, define node relations. 
+public class Author {
+   @AutoKey
+   private Long id;
+   private String firstName;
+   private String lastName;
+   . . .
+}
 
-Author has one-to-many relation to books:
-`
-BiMultiLinkDef<Author, Book> authorBooks =  BiMultiLinkDef.of(Author.class, Books.class);
+Tip: tired of boilerplate getters/setters/constructors ? use lombok !
 
-// create and store a book
-Book book = new Book();
-book.setTitle...
+Define your entities:
+IEntityDef<String, Book> BOOK = Entities.pojo(Book.class);
+IEntityDef<Long, Book> AUTHOR = Entities.pojo(Author.class);
 
-IVelvet velvet = ... 
-velvet.put(book);
+velvetdb provides key-value storage operations: 
 
-// create an author and store it
-Author author = new Author();
-author.setName...
-velvet.put(author);
+Store your book in database:
+BOOK.put(velvet, book);
 
-// now, connect book with author
-authorBooks.connect(velvet, author, book);
+Get book by key (isbn):
+Book book = BOOK.get(velvet, "978-3-16-148410-0");
 
-// get author's books:
-Collection<Book> books = authorBooks.links(velvet, author);
-`
+Get all books:
+List<Book> book = BOOK.all(velvet);
+or all book keys (isbns):
+List<String> book = BOOK.allKeys(velvet);
 
+Delete
+BOOK.delete(velvet, "978-3-16-148410-0");
 
+Update
+book.setTitle("New Title");
+BOOK.put(velvet, book);
 
+##Relationships
 
-Data is stored as Nodes connected with Edges
+One to one relationship.
 
-A node is identified by a kind and a key. Keys are unique within a kind.
+Let's assume that each author has zero or one passport:
 
-Node is a Java object. Nodes of the same kind should be of the same class. 
-(It's not necessary for nodes of different kinds to be of different Java classes, but it's recommended):
+public class Passport {
+   @Key 
+   private String number;
+   private LocalDate expires;
+   . . . 
+}
+IEntityDef<String, Passport> PASSPORT = Entities.create(Passport.class);
 
+Define one-to-one relationship between author and passport:
+ISingleLinkDef<Long, Author, String, Passport> AUTHOR_PASSPORT = Links.single(AUTHOR, PASSPORT);
 
+Connect author with his/her passport (make sure both are already stored in db)
+AUTHOR_PASSPORT.connect(velvet, author, passport);
+or by keys:
+AUTHOR_PASSPORT.connectKeys(velvet, 12345L, "AX563483");
+Tip: connection author with another passport will destroy the link to old passport.
 
-Nodes can be connected with directed edges. Edges have edge kinds. Edges of a specific kind should only connect nodes of fixed kinds: 
-say, edge names 'authorof' should only connect 'book' with 'author'.
+Get author's passport:
+Passport passport = AUTHOR_PASSPORT.single(velvet, author);
 
+Remove relationship between entities:
+AUTHOR_PASSPORT.disconnect(velvet, author, passport);
+or by keys:
+AUTHOR_PASSPORT.disconnectKeys(velvet, 12345L, "AX563483");
 
-VelvetDB has a layered API
+One to many:
 
-Layer Zero
+IMultiLink<Long, Author, String, Book> AUTHOR_BOOKS = Links.oneToMany(BOOK, AUTHOR);
 
+Connect.disconnect is same as for one-to-many relationships book, except that connecting multiple books to a single author does not overwrite the link:
+
+AUTHOR_BOOK.connect(velvet, author, book);
+or by keys
+AUTHOR_BOOK.connectKey(velvet, 12345L, "978-3-16-148410-0");
+Tip: Make sure both author and book are already stored in db before connecting them.
+
+Get all author's books:
+List<Book> book = AUTHOR_BOOK.multi(velvet, author);
+
+Remove relationship between entities:
+AUTHOR_BOOK.disconnect(velvet, author, book);
+
+##Bidirectional relationships
+In the above example you can get author's passport, but you can't get author by passport. To enable queries in both directions, use bidirectional links:
+
+IBiSingleLinkDef<Long, Author, String, Passport> AUTHOR_PASSPORT = Links.biSingle(AUTHOR, PASSPORT);
+
+Now use back() method to get the relationship from passport to author:
+
+Author author = AUTHOR_PASSPORT.back().single(velvet, passport);
+
+You can connect or disconnect via back link as well as via the direct link, result is identical:
+AUTHOR_PASSPORT.back().connect(velvet, passport, author);
+
+AUTHOR_PASSPORT.back().back() is the original AUTHOR_PASSPORT relationship.
+
+Similarly, you can define a bidirectional one-to-many relationship:
+
+IBiMultiLink<Long, Author, String, Book> AUTHOR_BOOKS = Links.biOneToMany(AUTHOR, BOOK);
+
+Get book's author:
+Author author = AUTHOR_BOOKS.back().single(velvet, book);
