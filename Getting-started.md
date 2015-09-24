@@ -1,54 +1,59 @@
 ## Entities
 
 Velvetdb stores your data as entities connected with relationships.
-Entity is a POJO with a unique key. In velvetdb every entity instance embed its key.
 
-Tip: keys should only be unique within a entity kind. 
+Declare your entity class: it must have a no-arg constructor, one of the fields may be marked as a key:
 
-Declare your entity class: it must have a no-arg constructor and a key field:
+    public class Book {
+        @Key
+        private String isbn;
+        private String title;
+        private int year;
+    }
 
-public class Book {
-   @Key
-   private String isbn;
-   private String title;
-   private int year;
-}
+Key is not required:
 
-Don't have a natural unique key ? Let velvetdb autogenerate it:
+    @Keyless
+    public class Author {
+        private String firstName;
+        private String lastName;
+    . . .
+    }
 
-public class Author {
-   @AutoKey
-   private Long id;
-   private String firstName;
-   private String lastName;
-   . . .
-}
+_Tip: tired of boilerplate getters/setters/constructors ? use lombok !_
 
-Tip: tired of boilerplate getters/setters/constructors ? use lombok !
 
 Define your entities:
-IEntityDef<String, Book> BOOK = Entities.pojo(Book.class);
-IEntityDef<Long, Book> AUTHOR = Entities.pojo(Author.class);
+
+      IEntityDef<String, Book> BOOK = Entities.anno(Book.class);
+      IKeylessEntityDef<Author> AUTHOR = Entities.keylessAnno(Author.class);
 
 velvetdb provides key-value storage operations: 
 
 Store your book in database:
-BOOK.put(velvet, book);
+
+      BOOK.put(velvet, book);
 
 Get book by key (isbn):
-Book book = BOOK.get(velvet, "978-3-16-148410-0");
+
+      Book book = BOOK.get(velvet, "978-3-16-148410-0");
 
 Get all books:
-List<Book> book = BOOK.all(velvet);
+
+      List<Book> book = BOOK.all(velvet);
+
 or all book keys (isbns):
-List<String> book = BOOK.allKeys(velvet);
+
+      List<String> book = BOOK.allKeys(velvet);
 
 Delete
-BOOK.delete(velvet, "978-3-16-148410-0");
+
+      BOOK.delete(velvet, "978-3-16-148410-0");
 
 Update
-book.setTitle("New Title");
-BOOK.put(velvet, book);
+
+      book.setTitle("New Title");
+      BOOK.put(velvet, book);
 
 ##Relationships
 
